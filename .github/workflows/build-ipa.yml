@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: macos-26-intel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Generate app icon (binary not in repo)
         run: |
@@ -62,7 +62,7 @@ jobs:
           ls -lh EliasTV.ipa
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: EliasTV-ipa
           path: EliasTV.ipa
