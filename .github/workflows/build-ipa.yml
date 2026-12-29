@@ -1,0 +1,68 @@
+name: Build ELIAS TV IPA (unsigned, for AltStore)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate app icon (binary not in repo)
+        run: |
+          python3 - <<'PYEOF'
+          import zlib, struct
+          W=H=1024
+          rows=[]
+          for y in range(H):
+              row=bytearray([0])
+              for x in range(W):
+                  # navy background, gold play triangle center
+                  r,g,b=7,17,38
+                  cx,cy=512,512
+                  if 380<x<680 and abs(y-cy)<(x-380)*0.75:
+                      r,g,b=212,175,55
+                  row+=bytes([r,g,b])
+              rows.append(bytes(row))
+          raw=b''.join(rows)
+          def chunk(t,d):
+              c=struct.pack('>I',len(d))+t+d
+              return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+          png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',W,H,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+          open('EliasTV/Assets.xcassets/AppIcon.appiconset/icon-1024.png','wb').write(png)
+          print(len(png))
+          PYEOF
+
+      - name: Install CocoaPods dependencies (MobileVLCKit)
+        run: pod install
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -workspace EliasTV.xcworkspace \
+            -scheme EliasTV \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "App: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r EliasTV.ipa Payload
+          ls -lh EliasTV.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EliasTV-ipa
+          path: EliasTV.ipa
